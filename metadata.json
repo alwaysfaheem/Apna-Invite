@@ -1,0 +1,8 @@
+{
+  "name": "Duet — Free Wedding Invitation Platform",
+  "description": "apnainviteApna Invite – Your Celebrations, Your Way!\n\nApna Invite is a modern digital wedding invitation platform that helps you create beautiful, personalized and memorable invitations with ease. Choose from a wide collection of elegant templates, customize your wedding details, add photos, music, event schedules, location maps and more. Share your invitation instantly with friends and family through WhatsApp or a simple link.\n\nFrom traditional Indian wedding designs to modern and creative invitations, Apna Invite brings everything together in one place. Create stunning invitations, manage wedding events and make every celebration special.\n\nApna Invite – Har Celebration Ka Apna Andaaz! ❤️",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,623 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile isolated per authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "SlugMapping": {
+      "title": "SlugMapping",
+      "description": "Maps a unique invitation URL slug to its invitation ID without exposing PII.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "invitationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["slug", "invitationId", "ownerId", "status", "updatedAt"]
+    },
+    "Invitation": {
+      "title": "Invitation",
+      "description": "Complete wedding invitation website configuration, couple info, events, gallery, music, and design.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published"]
+        },
+        "templateId": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "brideName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "groomName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "couplePhoto": {
+          "type": "string",
+          "maxLength": 300000
+        },
+        "brideFamily": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "groomFamily": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "introduction": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "engagementDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "weddingDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "receptionDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "venueName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "venueAddress": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "mapsUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "contactName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "contactPhone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "contactEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "musicTrackId": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "musicEnabled": {
+          "type": "boolean"
+        },
+        "events": {
+          "type": "array",
+          "description": "Up to 10 scheduled wedding events."
+        },
+        "gallery": {
+          "type": "array",
+          "description": "Up to 20 photo gallery items (uploaded data URIs offloaded to mediaAssets)."
+        },
+        "design": {
+          "type": "object",
+          "description": "Visual customisation settings including colours, fonts, ornaments, gallery layout, and hero layout."
+        },
+        "editorConfig": {
+          "type": "object",
+          "description": "Section visibility switches, hero photo framing, background music settings (volume, loop, custom uploaded audio metadata, YouTube song link metadata, and best-part song timeline clip start/end), structured family info, dress code, and gift methods."
+        },
+        "guestGroups": {
+          "type": "array",
+          "description": "Up to 25 custom guest group labels configured by the invitation owner."
+        },
+        "customQuestions": {
+          "type": "array",
+          "description": "Up to 15 custom RSVP questions configured by the invitation owner."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "slug",
+        "status",
+        "templateId",
+        "brideName",
+        "groomName",
+        "couplePhoto",
+        "brideFamily",
+        "groomFamily",
+        "introduction",
+        "engagementDate",
+        "weddingDate",
+        "receptionDate",
+        "venueName",
+        "venueAddress",
+        "mapsUrl",
+        "contactName",
+        "contactPhone",
+        "contactEmail",
+        "musicTrackId",
+        "musicEnabled",
+        "events",
+        "gallery",
+        "design",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Guest": {
+      "title": "Guest",
+      "description": "Private guest list record owned by the invitation creator.",
+      "type": "object",
+      "properties": {
+        "invitationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "group": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "inviteToken": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "inviteStatus": {
+          "type": "string",
+          "enum": ["not_sent", "sent", "opened"]
+        },
+        "rsvpStatus": {
+          "type": "string",
+          "enum": ["pending", "accepted", "declined"]
+        },
+        "guestCount": {
+          "type": "number"
+        },
+        "maxGuests": {
+          "type": "number"
+        },
+        "personalGreeting": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "assignedQuestionIds": {
+          "type": "array",
+          "description": "Up to 15 custom RSVP question IDs assigned to this guest."
+        },
+        "dietaryNotes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "invitationId",
+        "ownerId",
+        "name",
+        "email",
+        "phone",
+        "group",
+        "inviteToken",
+        "inviteStatus",
+        "rsvpStatus",
+        "guestCount",
+        "dietaryNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GuestPass": {
+      "title": "GuestPass",
+      "description": "Public non-PII display name, greeting, seat cap, and assigned question IDs lookup for personalised guest invitation links.",
+      "type": "object",
+      "properties": {
+        "invitationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "personalGreeting": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "maxGuests": {
+          "type": "number"
+        },
+        "assignedQuestionIds": {
+          "type": "array",
+          "description": "Up to 15 custom RSVP question IDs assigned to this guest pass."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["invitationId", "ownerId", "displayName", "createdAt"]
+    },
+    "RsvpResponse": {
+      "title": "RsvpResponse",
+      "description": "RSVP response submitted by a wedding guest on a published invitation.",
+      "type": "object",
+      "properties": {
+        "invitationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "guestName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "guestToken": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "attendance": {
+          "type": "string",
+          "enum": ["accepted", "declined"]
+        },
+        "guestCount": {
+          "type": "number"
+        },
+        "attendingEvents": {
+          "type": "array"
+        },
+        "dietaryNotes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "additionalGuestNames": {
+          "type": "array",
+          "description": "Optional list of accompanying guest names."
+        },
+        "privateMessage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "customAnswers": {
+          "type": "array",
+          "description": "Optional answers to custom RSVP questions."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "invitationId",
+        "ownerId",
+        "guestName",
+        "guestToken",
+        "attendance",
+        "guestCount",
+        "attendingEvents",
+        "dietaryNotes",
+        "phone",
+        "createdAt"
+      ]
+    },
+    "GuestWish": {
+      "title": "GuestWish",
+      "description": "Public wedding blessing or congratulatory message left on a published invitation.",
+      "type": "object",
+      "properties": {
+        "invitationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "relationship": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "invitationId",
+        "ownerId",
+        "published",
+        "authorName",
+        "relationship",
+        "message",
+        "createdAt"
+      ]
+    },
+    "InvitationView": {
+      "title": "InvitationView",
+      "description": "View event logged when a visitor or invited guest opens a published invitation.",
+      "type": "object",
+      "properties": {
+        "invitationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "guestToken": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "guestName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "dateKey": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "invitationId",
+        "ownerId",
+        "guestToken",
+        "guestName",
+        "dateKey",
+        "createdAt"
+      ]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Chunked custom background audio or offloaded uploaded gallery photo belonging to an invitation.",
+      "type": "object",
+      "properties": {
+        "invitationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["audio_chunk", "gallery_photo"]
+        },
+        "assetGroupId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "chunkIndex": {
+          "type": "number"
+        },
+        "totalChunks": {
+          "type": "number"
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "data": {
+          "type": "string",
+          "maxLength": 265000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "invitationId",
+        "ownerId",
+        "kind",
+        "assetGroupId",
+        "chunkIndex",
+        "totalChunks",
+        "mimeType",
+        "fileName",
+        "data",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles."
+    },
+    "/slugs/{slug}": {
+      "schema": { "$ref": "#/entities/SlugMapping" },
+      "description": "Unique public slug lookup mapping to invitation IDs."
+    },
+    "/invitations/{invitationId}": {
+      "schema": { "$ref": "#/entities/Invitation" },
+      "description": "Wedding invitation documents owned by users and publicly readable when published."
+    },
+    "/invitations/{invitationId}/guests/{guestId}": {
+      "schema": { "$ref": "#/entities/Guest" },
+      "description": "Private guest list entries belonging to an invitation."
+    },
+    "/invitations/{invitationId}/guestPasses/{token}": {
+      "schema": { "$ref": "#/entities/GuestPass" },
+      "description": "Non-PII personalised guest greeting lookup tokens."
+    },
+    "/invitations/{invitationId}/rsvps/{rsvpId}": {
+      "schema": { "$ref": "#/entities/RsvpResponse" },
+      "description": "RSVP submissions created by wedding guests and readable only by the invitation owner."
+    },
+    "/invitations/{invitationId}/wishes/{wishId}": {
+      "schema": { "$ref": "#/entities/GuestWish" },
+      "description": "Congratulatory guestbook wishes posted on published invitations."
+    },
+    "/invitations/{invitationId}/views/{viewId}": {
+      "schema": { "$ref": "#/entities/InvitationView" },
+      "description": "Invitation view events logged on published invitations and readable only by the invitation owner."
+    },
+    "/invitations/{invitationId}/mediaAssets/{assetId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "Chunked custom audio files and uploaded gallery photos associated with an invitation."
+    }
+  }
+}

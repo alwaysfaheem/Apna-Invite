@@ -1,0 +1,548 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 3 && slug.size() <= 80 && slug.matches('^[a-z0-9\\-]+$');
+    }
+
+    function isBoundedStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function getParentInvitation(invitationId) {
+      return get(/databases/$(database)/documents/invitations/$(invitationId));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid == userId && data.uid == request.auth.uid
+        && isBoundedStr(data.displayName, 120)
+        && isBoundedStr(data.email, 160)
+        && (!('photoURL' in data) || isBoundedStr(data.photoURL, 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSlugMapping(data, slugId) {
+      return data.keys().hasAll(['slug', 'invitationId', 'ownerId', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'invitationId', 'ownerId', 'status', 'updatedAt'])
+        && data.slug == slugId && isValidSlug(data.slug)
+        && isValidId(data.invitationId)
+        && data.ownerId == request.auth.uid
+        && data.status in ['draft', 'published']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDesignMap(design) {
+      return design is map
+        && design.keys().hasOnly([
+          'backgroundColor', 'accentColor', 'textColor',
+          'headingFont', 'bodyFont', 'ornamentStyle',
+          'layoutVariant', 'openingStyle', 'backgroundImage', 'galleryLayout'
+        ])
+        && isBoundedStr(design.backgroundColor, 30)
+        && isBoundedStr(design.accentColor, 30)
+        && isBoundedStr(design.textColor, 30)
+        && isBoundedStr(design.headingFont, 80)
+        && isBoundedStr(design.bodyFont, 80)
+        && isBoundedStr(design.ornamentStyle, 60)
+        && isBoundedStr(design.layoutVariant, 60)
+        && isBoundedStr(design.openingStyle, 60)
+        && isBoundedStr(design.backgroundImage, 300000)
+        && (!('galleryLayout' in design) || design.galleryLayout in ['cards', 'grid', 'masonry']);
+    }
+
+    function isValidEditorConfigMap(cfg) {
+      return cfg is map
+        && cfg.keys().size() <= 70
+        && (!('musicSource' in cfg) || cfg.musicSource in ['builtin', 'custom', 'youtube'])
+        && (!('musicVolume' in cfg) || (cfg.musicVolume is number && cfg.musicVolume >= 0 && cfg.musicVolume <= 1))
+        && (!('dressCodeColors' in cfg) || (cfg.dressCodeColors is list && cfg.dressCodeColors.size() <= 8))
+        && (!('giftMethods' in cfg) || (cfg.giftMethods is list && cfg.giftMethods.size() <= 8));
+    }
+
+    function isValidInvitation(data) {
+      return data.keys().hasAll([
+          'ownerId', 'slug', 'status', 'templateId',
+          'brideName', 'groomName', 'design', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'slug', 'status', 'templateId',
+          'brideName', 'groomName', 'couplePhoto',
+          'brideFamily', 'groomFamily', 'introduction',
+          'engagementDate', 'weddingDate', 'receptionDate',
+          'venueName', 'venueAddress', 'mapsUrl',
+          'contactName', 'contactPhone', 'contactEmail',
+          'musicTrackId', 'musicEnabled',
+          'events', 'gallery', 'design', 'editorConfig',
+          'guestGroups', 'customQuestions',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidSlug(data.slug)
+        && data.status in ['draft', 'published']
+        && isBoundedStr(data.templateId, 80) && data.templateId.size() >= 1
+        && isBoundedStr(data.brideName, 80) && data.brideName.size() >= 1
+        && isBoundedStr(data.groomName, 80) && data.groomName.size() >= 1
+        && isBoundedStr(data.couplePhoto, 300000)
+        && isBoundedStr(data.brideFamily, 240)
+        && isBoundedStr(data.groomFamily, 240)
+        && isBoundedStr(data.introduction, 1500)
+        && isBoundedStr(data.engagementDate, 40)
+        && isBoundedStr(data.weddingDate, 40)
+        && isBoundedStr(data.receptionDate, 40)
+        && isBoundedStr(data.venueName, 160)
+        && isBoundedStr(data.venueAddress, 400)
+        && isBoundedStr(data.mapsUrl, 500)
+        && isBoundedStr(data.contactName, 100)
+        && isBoundedStr(data.contactPhone, 40)
+        && isBoundedStr(data.contactEmail, 120)
+        && isBoundedStr(data.musicTrackId, 60)
+        && data.musicEnabled is bool
+        && data.events is list && data.events.size() <= 10 && (data.events.size() == 0 || data.events[0] is map)
+        && data.gallery is list && data.gallery.size() <= 20 && (data.gallery.size() == 0 || data.gallery[0] is map)
+        && isValidDesignMap(data.design)
+        && (!('editorConfig' in data) || isValidEditorConfigMap(data.editorConfig))
+        && (!('guestGroups' in data) || (data.guestGroups is list && data.guestGroups.size() <= 25 && (data.guestGroups.size() == 0 || data.guestGroups[0] is string)))
+        && (!('customQuestions' in data) || (data.customQuestions is list && data.customQuestions.size() <= 15 && (data.customQuestions.size() == 0 || data.customQuestions[0] is map)))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMediaAsset(data, invitationId) {
+      return data.keys().hasAll([
+          'invitationId', 'ownerId', 'kind', 'assetGroupId',
+          'chunkIndex', 'totalChunks', 'mimeType', 'fileName', 'data',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'invitationId', 'ownerId', 'kind', 'assetGroupId',
+          'chunkIndex', 'totalChunks', 'mimeType', 'fileName', 'data',
+          'createdAt', 'updatedAt'
+        ])
+        && data.invitationId == invitationId
+        && data.ownerId == request.auth.uid
+        && data.kind in ['audio_chunk', 'gallery_photo']
+        && isBoundedStr(data.assetGroupId, 80) && data.assetGroupId.size() >= 1
+        && data.chunkIndex is number && data.chunkIndex >= 0 && data.chunkIndex <= 40
+        && data.totalChunks is number && data.totalChunks >= 1 && data.totalChunks <= 40
+        && isBoundedStr(data.mimeType, 60)
+        && isBoundedStr(data.fileName, 200)
+        && isBoundedStr(data.data, 265000) && data.data.size() >= 1
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGuest(data, invitationId) {
+      return data.keys().hasAll([
+          'invitationId', 'ownerId', 'name', 'email', 'phone', 'group',
+          'inviteToken', 'inviteStatus', 'rsvpStatus', 'guestCount', 'dietaryNotes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'invitationId', 'ownerId', 'name', 'email', 'phone', 'group',
+          'inviteToken', 'inviteStatus', 'rsvpStatus', 'guestCount', 'dietaryNotes',
+          'personalGreeting', 'maxGuests', 'notes', 'assignedQuestionIds',
+          'createdAt', 'updatedAt'
+        ])
+        && data.invitationId == invitationId
+        && data.ownerId == request.auth.uid
+        && isBoundedStr(data.name, 120) && data.name.size() >= 1
+        && isBoundedStr(data.email, 120)
+        && isBoundedStr(data.phone, 40)
+        && isBoundedStr(data.group, 60)
+        && data.inviteToken is string && data.inviteToken.size() >= 4 && data.inviteToken.size() <= 64 && data.inviteToken.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.inviteStatus in ['not_sent', 'sent', 'opened']
+        && data.rsvpStatus in ['pending', 'accepted', 'declined']
+        && data.guestCount is number && data.guestCount >= 0 && data.guestCount <= 20
+        && isBoundedStr(data.dietaryNotes, 300)
+        && (!('personalGreeting' in data) || isBoundedStr(data.personalGreeting, 300))
+        && (!('maxGuests' in data) || (data.maxGuests is number && data.maxGuests >= 1 && data.maxGuests <= 20))
+        && (!('notes' in data) || isBoundedStr(data.notes, 500))
+        && (!('assignedQuestionIds' in data) || (data.assignedQuestionIds is list && data.assignedQuestionIds.size() <= 15 && (data.assignedQuestionIds.size() == 0 || data.assignedQuestionIds[0] is string)))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGuestPass(data, invitationId) {
+      return data.keys().hasAll(['invitationId', 'ownerId', 'displayName', 'createdAt'])
+        && data.keys().hasOnly([
+          'invitationId', 'ownerId', 'displayName',
+          'personalGreeting', 'maxGuests', 'assignedQuestionIds',
+          'createdAt', 'updatedAt'
+        ])
+        && data.invitationId == invitationId
+        && data.ownerId == request.auth.uid
+        && isBoundedStr(data.displayName, 120) && data.displayName.size() >= 1
+        && (!('personalGreeting' in data) || isBoundedStr(data.personalGreeting, 300))
+        && (!('maxGuests' in data) || (data.maxGuests is number && data.maxGuests >= 1 && data.maxGuests <= 20))
+        && (!('assignedQuestionIds' in data) || (data.assignedQuestionIds is list && data.assignedQuestionIds.size() <= 15 && (data.assignedQuestionIds.size() == 0 || data.assignedQuestionIds[0] is string)))
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidRsvp(data, invitationId) {
+      return data.keys().hasAll([
+          'invitationId', 'ownerId', 'guestName', 'guestToken',
+          'attendance', 'guestCount', 'attendingEvents', 'dietaryNotes', 'phone', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'invitationId', 'ownerId', 'guestName', 'guestToken',
+          'attendance', 'guestCount', 'attendingEvents', 'dietaryNotes', 'phone',
+          'additionalGuestNames', 'privateMessage', 'customAnswers', 'createdAt'
+        ])
+        && data.invitationId == invitationId
+        && isValidId(data.ownerId)
+        && isBoundedStr(data.guestName, 120) && data.guestName.size() >= 1
+        && isBoundedStr(data.guestToken, 64)
+        && data.attendance in ['accepted', 'declined']
+        && data.guestCount is number && data.guestCount >= 0 && data.guestCount <= 20
+        && data.attendingEvents is list && data.attendingEvents.size() <= 10 && (data.attendingEvents.size() == 0 || data.attendingEvents[0] is string)
+        && isBoundedStr(data.dietaryNotes, 300)
+        && isBoundedStr(data.phone, 40)
+        && (!('additionalGuestNames' in data) || (data.additionalGuestNames is list && data.additionalGuestNames.size() <= 15 && (data.additionalGuestNames.size() == 0 || data.additionalGuestNames[0] is string)))
+        && (!('privateMessage' in data) || isBoundedStr(data.privateMessage, 500))
+        && (!('customAnswers' in data) || (data.customAnswers is list && data.customAnswers.size() <= 15 && (data.customAnswers.size() == 0 || data.customAnswers[0] is map)))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWish(data, invitationId) {
+      return data.keys().hasAll([
+          'invitationId', 'ownerId', 'published', 'authorName', 'relationship', 'message', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'invitationId', 'ownerId', 'published', 'authorName', 'relationship', 'message', 'createdAt'
+        ])
+        && data.invitationId == invitationId
+        && isValidId(data.ownerId)
+        && data.published == true
+        && isBoundedStr(data.authorName, 100) && data.authorName.size() >= 1
+        && isBoundedStr(data.relationship, 80)
+        && isBoundedStr(data.message, 800) && data.message.size() >= 1
+        && data.createdAt is timestamp;
+    }
+
+    function isValidViewEvent(data, invitationId) {
+      return data.keys().hasAll([
+          'invitationId', 'ownerId', 'guestToken', 'guestName', 'dateKey', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'invitationId', 'ownerId', 'guestToken', 'guestName', 'dateKey', 'createdAt'
+        ])
+        && data.invitationId == invitationId
+        && isValidId(data.ownerId)
+        && isBoundedStr(data.guestToken, 64)
+        && isBoundedStr(data.guestName, 120)
+        && isBoundedStr(data.dateKey, 16) && data.dateKey.size() >= 8
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. User Profiles (Strict PII Isolation)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Public Slug Mappings (Zero PII)
+    match /slugs/{slug} {
+      allow get: if isValidSlug(slug) && (
+        resource == null
+        || existing().status == 'published'
+        || isSignedIn()
+      );
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidSlug(slug)
+        && isValidSlugMapping(incoming(), slug)
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidSlug(slug)
+        && isValidSlugMapping(incoming(), slug)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().slug == existing().slug
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['invitationId', 'status', 'updatedAt']);
+      allow delete: if isVerifiedUser()
+        && isValidSlug(slug)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // 3. Invitations
+    match /invitations/{invitationId} {
+      allow get: if isValidId(invitationId) && (
+        resource == null
+        || existing().status == 'published'
+        || (isSignedIn() && existing().ownerId == request.auth.uid)
+      );
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(invitationId)
+        && isValidInvitation(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(invitationId)
+        && isValidInvitation(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update Invitation Content, Editor Config & Design
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'slug', 'status', 'templateId',
+            'brideName', 'groomName', 'couplePhoto',
+            'brideFamily', 'groomFamily', 'introduction',
+            'engagementDate', 'weddingDate', 'receptionDate',
+            'venueName', 'venueAddress', 'mapsUrl',
+            'contactName', 'contactPhone', 'contactEmail',
+            'musicTrackId', 'musicEnabled',
+            'events', 'gallery', 'design', 'editorConfig', 'updatedAt'
+          ])
+          // Action: Update Guest Management Settings (Groups & Custom RSVP Questions)
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'guestGroups', 'customQuestions', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser()
+        && isValidId(invitationId)
+        && existing().ownerId == request.auth.uid;
+
+      // 3a. Private Guest List (Strict PII Isolation + Master Gate)
+      match /guests/{guestId} {
+        allow get: if isSignedIn()
+          && isValidId(invitationId)
+          && isValidId(guestId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isSignedIn()
+          && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(invitationId)
+          && isValidId(guestId)
+          && isValidGuest(incoming(), invitationId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/invitations/$(invitationId))
+          && getParentInvitation(invitationId).data.ownerId == request.auth.uid;
+        allow update: if isVerifiedUser()
+          && isValidId(invitationId)
+          && isValidId(guestId)
+          && isValidGuest(incoming(), invitationId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().invitationId == existing().invitationId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/invitations/$(invitationId))
+          && getParentInvitation(invitationId).data.ownerId == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'email', 'phone', 'group', 'inviteStatus', 'rsvpStatus',
+            'guestCount', 'dietaryNotes', 'personalGreeting', 'maxGuests',
+            'notes', 'assignedQuestionIds', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedUser()
+          && isValidId(invitationId)
+          && isValidId(guestId)
+          && existing().ownerId == request.auth.uid
+          && getParentInvitation(invitationId).data.ownerId == request.auth.uid;
+      }
+
+      // 3b. Non-PII Guest Passes (Personalised greeting, seat limit & assigned questions lookup)
+      match /guestPasses/{token} {
+        allow get: if isValidId(invitationId)
+          && isValidId(token)
+          && exists(/databases/$(database)/documents/invitations/$(invitationId))
+          && (
+            resource == null
+            || getParentInvitation(invitationId).data.status == 'published'
+            || (isSignedIn() && existing().ownerId == request.auth.uid)
+          );
+        allow list: if false;
+        allow create: if isVerifiedUser()
+          && isValidId(invitationId)
+          && isValidId(token)
+          && isValidGuestPass(incoming(), invitationId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/invitations/$(invitationId))
+          && getParentInvitation(invitationId).data.ownerId == request.auth.uid;
+        allow update: if isVerifiedUser()
+          && isValidId(invitationId)
+          && isValidId(token)
+          && isValidGuestPass(incoming(), invitationId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().invitationId == existing().invitationId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/invitations/$(invitationId))
+          && getParentInvitation(invitationId).data.ownerId == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'personalGreeting', 'maxGuests', 'assignedQuestionIds', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedUser()
+          && isValidId(invitationId)
+          && isValidId(token)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // 3c. Guest RSVP Submissions (Public create on published invites, Owner-only read/delete)
+      match /rsvps/{rsvpId} {
+        allow get: if isSignedIn()
+          && isValidId(invitationId)
+          && isValidId(rsvpId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isSignedIn()
+          && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(invitationId)
+          && isValidId(rsvpId)
+          && isValidRsvp(incoming(), invitationId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/invitations/$(invitationId))
+          && getParentInvitation(invitationId).data.status == 'published'
+          && incoming().ownerId == getParentInvitation(invitationId).data.ownerId;
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isValidId(invitationId)
+          && isValidId(rsvpId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // 3d. Guest Wishes & Blessings (Public read/create on published invites, Owner delete)
+      match /wishes/{wishId} {
+        allow get: if isValidId(invitationId)
+          && isValidId(wishId)
+          && (resource == null || existing().published == true || (isSignedIn() && existing().ownerId == request.auth.uid));
+        allow list: if existing().published == true
+          || (isSignedIn() && existing().ownerId == request.auth.uid);
+        allow create: if isValidId(invitationId)
+          && isValidId(wishId)
+          && isValidWish(incoming(), invitationId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/invitations/$(invitationId))
+          && getParentInvitation(invitationId).data.status == 'published'
+          && incoming().ownerId == getParentInvitation(invitationId).data.ownerId;
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isValidId(invitationId)
+          && isValidId(wishId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // 3e. Invitation Views & Opening History (Public create on published invites, Owner-only read/delete)
+      match /views/{viewId} {
+        allow get: if isSignedIn()
+          && isValidId(invitationId)
+          && isValidId(viewId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isSignedIn()
+          && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(invitationId)
+          && isValidId(viewId)
+          && isValidViewEvent(incoming(), invitationId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/invitations/$(invitationId))
+          && getParentInvitation(invitationId).data.status == 'published'
+          && incoming().ownerId == getParentInvitation(invitationId).data.ownerId;
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isValidId(invitationId)
+          && isValidId(viewId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // 3f. Media Assets (Chunked custom audio & offloaded gallery photos — public read on published invites, owner write)
+      match /mediaAssets/{assetId} {
+        allow get: if isValidId(invitationId)
+          && isValidId(assetId)
+          && exists(/databases/$(database)/documents/invitations/$(invitationId))
+          && (
+            resource == null
+            || getParentInvitation(invitationId).data.status == 'published'
+            || (isSignedIn() && getParentInvitation(invitationId).data.ownerId == request.auth.uid)
+          );
+        allow list: if isValidId(invitationId)
+          && exists(/databases/$(database)/documents/invitations/$(invitationId))
+          && (
+            getParentInvitation(invitationId).data.status == 'published'
+            || (isSignedIn() && getParentInvitation(invitationId).data.ownerId == request.auth.uid)
+          );
+        allow create: if isVerifiedUser()
+          && isValidId(invitationId)
+          && isValidId(assetId)
+          && isValidMediaAsset(incoming(), invitationId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/invitations/$(invitationId))
+          && getParentInvitation(invitationId).data.ownerId == request.auth.uid;
+        allow update: if isVerifiedUser()
+          && isValidId(invitationId)
+          && isValidId(assetId)
+          && isValidMediaAsset(incoming(), invitationId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().invitationId == existing().invitationId
+          && incoming().kind == existing().kind
+          && incoming().assetGroupId == existing().assetGroupId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/invitations/$(invitationId))
+          && getParentInvitation(invitationId).data.ownerId == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['fileName', 'data', 'updatedAt']);
+        allow delete: if isVerifiedUser()
+          && isValidId(invitationId)
+          && isValidId(assetId)
+          && existing().ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/invitations/$(invitationId))
+          && getParentInvitation(invitationId).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}
